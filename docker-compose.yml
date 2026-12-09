@@ -1,0 +1,105 @@
+# Local development: start only the databases, run the app on your machine with hot reload.
+#   docker compose up -d db redis
+#
+# Whole stack in containers (production-like, used on staging/prod servers):
+#   docker compose --profile full up -d --build
+#   -> http://localhost:8080  (nginx: Vue app + /api)
+
+name: growth-os
+
+# Passwords: put POSTGRES_PASSWORD and APP_DB_PASSWORD in a root .env file (next to this one)
+# on servers. The defaults below are for a laptop only.
+#
+# The app connects as `growth_app` (cannot bypass row-level security); only the one-shot
+# `migrate` service connects as the owner `growth`. See docs/adr/0002-multi-tenancy.md.
+x-backend: &backend
+  build: ./backend
+  env_file: ./backend/.env
+  environment:
+    DATABASE_URL: postgresql+psycopg://growth_app:${APP_DB_PASSWORD:-growth_app}@db:5432/growth_os
+    MIGRATION_DATABASE_URL: postgresql+psycopg://growth:${POSTGRES_PASSWORD:-growth}@db:5432/growth_os
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: growth
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-growth}
+      POSTGRES_DB: growth_os
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-growth_app}  # read by the init script below
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # creates the growth_app role the first time the volume is created
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U growth -d growth_os"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # One-shot: applies migrations, then exits. api/worker/beat wait for it.
+  migrate:
+    <<: *backend
+    profiles: ["full"]
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    <<: *backend
+    profiles: ["full"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *backend
+    profiles: ["full"]
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      disable: true
+
+  beat:
+    <<: *backend
+    profiles: ["full"]
+    # Exactly ONE beat process may run, or every scheduled job runs twice.
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      disable: true
+
+  web:
+    build: ./frontend
+    profiles: ["full"]
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
