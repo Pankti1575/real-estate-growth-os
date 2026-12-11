@@ -144,6 +144,14 @@ function confirmArchive(target: Project): void {
                 <dd class="mono">{{ project.code }}</dd>
                 <dt>RERA number</dt>
                 <dd class="mono">{{ project.rera_number }}</dd>
+                <dt>Total Land Area</dt>
+                <dd>
+                  {{
+                    project.total_land_area_acres != null
+                      ? `${project.total_land_area_acres} Acres`
+                      : '—'
+                  }}
+                </dd>
                 <dt>Launch</dt>
                 <dd>{{ formatDate(project.launch_date) }}</dd>
                 <dt>Possession</dt>

@@ -61,6 +61,7 @@ function toForm(p: Project | null): FormState {
     pincode: p?.pincode ?? null,
     latitude: p?.latitude ?? null,
     longitude: p?.longitude ?? null,
+    total_land_area_acres: p?.total_land_area_acres ?? null,
     amenities: [...(p?.amenities ?? [])],
     launch_date: toDate(p?.launch_date ?? null),
     possession_date: toDate(p?.possession_date ?? null),
@@ -110,6 +111,7 @@ async function save(): Promise<void> {
     code: form.code.trim().toUpperCase(),
     rera_number: form.rera_number.trim().toUpperCase(),
     pincode: form.pincode || null,
+    total_land_area_acres: form.total_land_area_acres || null,
     launch_date: toIsoDate(form.launch_date),
     possession_date: toIsoDate(form.possession_date),
   }
@@ -223,6 +225,15 @@ async function save(): Promise<void> {
           <small v-if="fieldError('pincode')" class="error">{{ fieldError('pincode') }}</small>
         </div>
         <div class="field" />
+        <div class="field">
+          <label for="p-land-area">Total Land Area (Acres)</label>
+           <InputText
+             id="p-land-area"
+             v-model="form.total_land_area_acres"
+             inputmode="decimal"
+             placeholder="e.g. 2.50"
+          />
+        </div>
         <div class="field">
           <label for="p-launch">Launch date</label>
           <DatePicker

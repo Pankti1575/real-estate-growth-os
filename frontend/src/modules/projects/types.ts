@@ -21,6 +21,7 @@ export interface Project {
   pincode: string | null
   latitude: string | null
   longitude: string | null
+  total_land_area_acres: string | null
   amenities: string[]
   launch_date: string | null
   possession_date: string | null

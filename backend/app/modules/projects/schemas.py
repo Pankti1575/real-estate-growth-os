@@ -62,6 +62,7 @@ class _ProjectFields(BaseModel):
     pincode: str | None = Field(None, pattern=r"^\d{6}$")
     latitude: Decimal | None = Field(None, ge=-90, le=90, decimal_places=6)
     longitude: Decimal | None = Field(None, ge=-180, le=180, decimal_places=6)
+    total_land_area_acres: Decimal | None = Field(None, ge=0, decimal_places=2)
     amenities: list[str] = Field(default_factory=list, max_length=100)
     launch_date: date | None = None
     possession_date: date | None = None
@@ -88,6 +89,7 @@ class ProjectUpdate(BaseModel):
     pincode: str | None = Field(None, pattern=r"^\d{6}$")
     latitude: Decimal | None = Field(None, ge=-90, le=90, decimal_places=6)
     longitude: Decimal | None = Field(None, ge=-180, le=180, decimal_places=6)
+    total_land_area_acres: Decimal | None = Field(None, ge=0, decimal_places=2)
     amenities: list[str] | None = Field(None, max_length=100)
     launch_date: date | None = None
     possession_date: date | None = None

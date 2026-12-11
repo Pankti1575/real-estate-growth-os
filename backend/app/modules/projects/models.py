@@ -53,7 +53,7 @@ class Project(UUIDPrimaryKeyMixin, TenantMixin, TimestampMixin, Base):
     pincode: Mapped[str | None] = mapped_column(String(10))
     latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
-
+    total_land_area_acres: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     amenities: Mapped[list[str]] = mapped_column(JSONB, default=list)
     launch_date: Mapped[date | None] = mapped_column(Date)
     possession_date: Mapped[date | None] = mapped_column(Date)

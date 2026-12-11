@@ -3,11 +3,11 @@ happy path, validation, business rule, permission (403), and audit trail.
 Cross-tenant checks live in tests/test_tenant_isolation.py.
 """
 
+from app.modules.audit.models import AuditLog
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.modules.audit.models import AuditLog
 from tests.factories import auth_headers, make_project, make_tenant, make_user
 
 URL = "/api/v1/projects"
@@ -18,6 +18,7 @@ VALID = {
     "rera_number": "pr/gj/gandhinagar/auda/raa01234",
     "city": "Gandhinagar",
     "state": "Gujarat",
+    "total_land_area_acres": 2.50,
     "amenities": ["Gym", "Pool"],
 }
 
@@ -32,6 +33,7 @@ def test_create_project(client: TestClient, db: Session) -> None:
     assert body["code"] == "SH-01"  # normalised to uppercase
     assert body["rera_number"] == "PR/GJ/GANDHINAGAR/AUDA/RAA01234"  # normalised too
     assert body["status"] == "UPCOMING"  # default
+    assert float(body["total_land_area_acres"]) == 2.50
     audit = db.scalar(select(AuditLog).where(AuditLog.entity_id == body["id"]))
     assert audit is not None
     assert audit.action == "CREATE"
@@ -114,6 +116,21 @@ def test_patch_changes_only_sent_fields_and_audits_the_diff(
     audit = db.scalar(select(AuditLog).where(AuditLog.action == "UPDATE"))
     assert audit is not None
     assert audit.changes == {"status": {"from": "UPCOMING", "to": "READY_TO_MOVE"}}
+
+
+def test_patch_updates_total_land_area(client: TestClient, db: Session) -> None:
+    tenant = make_tenant(db)
+    owner = make_user(db, tenant)
+    project = make_project(db, tenant)
+
+    response = client.patch(
+        f"{URL}/{project.id}",
+        json={"total_land_area_acres": 5.75},
+        headers=auth_headers(db, owner),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total_land_area_acres"] == "5.75"
 
 
 def test_patch_cannot_put_possession_before_launch(client: TestClient, db: Session) -> None:
